@@ -235,7 +235,7 @@ class Typesensual
     # @return [Hash] the query document
     def query
       {
-        collection: @collection.name,
+        collection: @collection.lookup_name,
         filter_by: @filter_by.join(' && '),
         q: @query,
         query_by: @query_by&.join(','),

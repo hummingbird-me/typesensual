@@ -35,6 +35,65 @@ RSpec.describe Typesensual::Collection do
     end
   end
 
+  context 'when looked up through an alias' do
+    subject { described_class.new('alias') }
+
+    let(:fields) { [{ name: '.*', type: 'string*' }] }
+    let(:replacement) { described_class.create!(name: 'replacement', fields: fields) }
+
+    before do
+      described_class.create!(name: 'original', fields: fields)
+      Typesensual.client.aliases.upsert('alias', collection_name: 'original')
+    end
+
+    it 'has the name of the collection the alias points to' do
+      expect(subject.name).to eq('original')
+    end
+
+    it 'is looked up by the alias' do
+      expect(subject.lookup_name).to eq('alias')
+    end
+
+    context 'when the alias is pointed at another collection afterwards' do
+      before do
+        subject
+        Typesensual.client.aliases.upsert('alias', collection_name: replacement.name)
+      end
+
+      it 'writes documents to the new collection' do
+        expect {
+          subject.insert_one!(id: '1')
+        }.to change { replacement.reload.num_documents }.by(1)
+      end
+
+      it 'searches the new collection' do
+        replacement.insert_one!(id: '1', title: 'Cowboy Bebop')
+
+        expect(subject.search(query: 'cowboy', query_by: 'title').load.count).to eq(1)
+      end
+
+      it 'still describes the collection it was loaded from' do
+        expect(subject.name).to eq('original')
+      end
+
+      it 'describes the new collection once reloaded' do
+        expect(subject.reload.name).to eq('replacement')
+      end
+
+      it 'deletes the collection it was loaded from' do
+        subject.delete!
+
+        expect(Typesensual.collections.map(&:name)).to eq(['replacement'])
+      end
+    end
+  end
+
+  describe '#lookup_name' do
+    it 'is the name of a collection which was not looked up' do
+      expect(described_class.new('name' => 'test').lookup_name).to eq('test')
+    end
+  end
+
   describe '#created_at' do
     it 'returns the Time parsed from the created_at timestamp' do
       time = Time.now.floor

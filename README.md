@@ -129,6 +129,9 @@ collection.index_many(Movie.ids, collection: collection)
 MoviesIndex.update_alias(collection)
 ```
 
+Searches and writes made through the index go by way of its alias, so processes which are already
+running pick up the new collection as soon as the alias moves. There's no need to restart them.
+
 ### Searching your index
 
 Now that you have data in your index, you can search it! Typesensual provides a simple interface for
