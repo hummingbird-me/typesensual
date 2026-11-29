@@ -36,21 +36,34 @@ class Typesensual
     # @overload initialize(name)
     #   Initialize a new collection, loading info from Typesense
     #
-    #   @param name [String] the name of the collection
+    #   @param name [String] the name of the collection, or of an alias pointing to it
     #   @raise [Typesense::Error::ObjectNotFound] if the collection doesn't exist
     def initialize(collection_or_name)
-      @collection = if collection_or_name.is_a?(Hash)
-                      collection_or_name.deep_stringify_keys
-                    else
-                      client.collections[collection_or_name].retrieve
-                    end
+      if collection_or_name.is_a?(Hash)
+        @collection = collection_or_name.deep_stringify_keys
+      else
+        @lookup_name = collection_or_name
+        @collection = client.collections[collection_or_name].retrieve
+      end
     end
 
-    # Reload the underlying collection data from Typesense
+    # Reload the underlying collection data from Typesense. If the collection was looked up through
+    # an alias which has since been pointed elsewhere, this loads the collection it points to now.
     # @return [self]
     def reload
-      @collection = client.collections[name].retrieve
+      @collection = client.collections[lookup_name].retrieve
+      @created_at = @parsed_name = nil
       self
+    end
+
+    # The name this collection is reached by: the name or alias it was looked up with, or its own
+    # name if it was not looked up. Searches and document writes are sent here rather than to
+    # {#name}, so a collection which was looked up through an alias follows that alias when it is
+    # pointed at another collection, such as by a reindex in another process. The rest of what the
+    # collection reports about itself is as of when it was loaded; see {#reload}.
+    # @return [String] the name or alias used to reach the collection
+    def lookup_name
+      @lookup_name || name
     end
 
     # The time the collection was created, as tracked by Typesense
@@ -133,10 +146,11 @@ class Typesensual
       self
     end
 
-    # Deletes the collection in Typesense
+    # Deletes the collection in Typesense. This is always the collection that was loaded, even if
+    # it was looked up through an alias which now points to another one.
     # @return [void]
     def delete!
-      typesense_collection.delete
+      client.collections[name].delete
     end
 
     # Create a new collection using the given collection hash
@@ -204,7 +218,7 @@ class Typesensual
     end
 
     def typesense_collection
-      @typesense_collection ||= client.collections[name]
+      @typesense_collection ||= client.collections[lookup_name]
     end
 
     private

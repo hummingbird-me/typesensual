@@ -134,6 +134,46 @@ RSpec.describe Typesensual::Index do
     it 'returns a Collection' do
       expect(subject.collection).to be_a(Typesensual::Collection)
     end
+
+    # What a long-running process sees when another one reindexes
+    context 'when the alias is pointed at another collection after it was first used' do
+      subject do
+        Class.new(described_class) do
+          index_name 'test'
+
+          schema do
+            field '.*', type: 'string*'
+          end
+        end
+      end
+
+      let(:replacement) { subject.create!(version: '2') }
+
+      before do
+        subject.collection
+        Typesensual.client.aliases.upsert(subject.alias_name, collection_name: replacement.name)
+      end
+
+      it 'indexes into the new collection' do
+        expect {
+          subject.index_one('1')
+        }.to change { replacement.reload.num_documents }.by(1)
+      end
+
+      it 'removes from the new collection' do
+        replacement.insert_one!(id: '1')
+
+        expect {
+          subject.remove_one('1')
+        }.to change { replacement.reload.num_documents }.by(-1)
+      end
+
+      it 'searches the new collection' do
+        replacement.insert_one!(id: '1', title: 'Cowboy Bebop')
+
+        expect(subject.search(query: 'cowboy', query_by: 'title').load.count).to eq(1)
+      end
+    end
   end
 
   describe '.schema' do

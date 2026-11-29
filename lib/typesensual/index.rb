@@ -91,7 +91,8 @@ class Typesensual
       end
     end
 
-    # Get the collection that the alias points to
+    # Get the collection that the alias points to. Searches and document writes made through it
+    # go by way of the alias, so they follow it if it is later pointed at another collection.
     #
     # @return [Collection] the collection that the alias points to
     def self.collection
