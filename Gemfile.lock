@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    typesensual (1.0.0)
+    typesensual (1.1.0)
       activesupport (>= 6.1.5)
       paint (>= 2.0.0)
       typesense (>= 0.13.0)
